@@ -459,10 +459,16 @@ function saveElection_(r) {
   var namedVisibility = d.namedVisibility === 'public' ? 'public' : 'admin';
   var startAt = Number(d.startAt) || 0, endAt = Number(d.endAt) || 0;
   if (startAt && endAt && endAt <= startAt) throw new Error('종료 시각은 시작 시각 이후여야 합니다.');
+  // 이 선거에 이미 속한 후보 ID만 유지하고, 그 외(신규·타 선거 ID)는 서버가 새로 발급
+  var ownCandIds = {};
+  if (d.electionId) candidatesOf_(d.electionId).forEach(function (c) { ownCandIds[c.candidateId] = true; });
+  var usedIds = {};
   var cands = (r.candidates || []).map(function (c, i) {
     var photo = String(c.photo || '');
     if (photo.length > 48000) throw new Error('후보 사진 용량이 너무 큽니다: ' + c.name);
-    return { candidateId: c.candidateId || uid_('C'), number: normText_(c.number) || String(i + 1),
+    var cid = (c.candidateId && ownCandIds[c.candidateId] && !usedIds[c.candidateId]) ? c.candidateId : uid_('C');
+    usedIds[cid] = true;
+    return { candidateId: cid, number: normText_(c.number) || String(i + 1),
       name: normText_(c.name), subtitle: normText_(c.subtitle), description: String(c.description || '').slice(0, 2000),
       photo: photo, sort: i };
   }).filter(function (c) { return c.name; });
