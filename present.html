@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoteHub · 개표 방송</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    html, body { height: 100%; overflow: hidden; }
+    body { background: #0b0b1f; color: #fff; }
+    .stage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4vh 5vw;
+      background: radial-gradient(1200px 700px at 15% 10%, rgba(99,102,241,.35), transparent 60%),
+                  radial-gradient(1000px 700px at 90% 90%, rgba(219,39,119,.28), transparent 60%), #0b0b1f; }
+    .orb { position: fixed; border-radius: 50%; filter: blur(60px); opacity: .35; animation: float 14s ease-in-out infinite; pointer-events: none; }
+    @keyframes float { 50% { transform: translate(40px, -30px) scale(1.1); } }
+    .scene { width: 100%; max-width: 1400px; text-align: center; animation: sceneIn .7s cubic-bezier(.2,.8,.2,1); }
+    @keyframes sceneIn { from { opacity: 0; transform: translateY(30px) scale(.98); } }
+    .kicker { letter-spacing: .3em; font-weight: 700; color: #a5b4fc; font-size: clamp(14px, 1.4vw, 20px); text-transform: uppercase; }
+    .title { font-size: clamp(32px, 5.5vw, 84px); font-weight: 900; letter-spacing: -.03em; line-height: 1.1; margin: 2vh 0;
+      background: linear-gradient(135deg, #fff 30%, #c7d2fe); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .sub { color: #c7c9e6; font-size: clamp(16px, 1.6vw, 24px); }
+    .press { margin-top: 6vh; display: inline-flex; gap: 10px; align-items: center; padding: 16px 30px; border-radius: 99px; font-size: clamp(16px, 1.5vw, 22px);
+      background: linear-gradient(135deg, #6366f1, #db2777); font-weight: 800; cursor: pointer; border: 0; color: #fff; box-shadow: 0 10px 40px rgba(99,102,241,.5);
+      animation: breathe 2s ease-in-out infinite; }
+    @keyframes breathe { 50% { transform: scale(1.05); box-shadow: 0 10px 60px rgba(219,39,119,.6); } }
+    kbd { background: rgba(255,255,255,.15); padding: 2px 8px; border-radius: 6px; font-family: inherit; font-size: .85em; }
+
+    /* gauge */
+    .gauge { position: relative; width: min(46vh, 80vw); aspect-ratio: 1; margin: 3vh auto 0; }
+    .gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .gauge .num { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; }
+    .gauge .num b { font-size: clamp(48px, 9vh, 110px); font-weight: 900; letter-spacing: -.04em; }
+    .gauge .num span { color: #c7c9e6; font-size: clamp(14px, 2vh, 22px); }
+    .count { font-size: 32vh; font-weight: 900; line-height: 1; animation: cnt 1s ease-out; background: linear-gradient(135deg, #fff, #f9a8d4);
+      -webkit-background-clip: text; background-clip: text; color: transparent; }
+    @keyframes cnt { from { transform: scale(2.2); opacity: 0; } 30% { opacity: 1; } to { transform: scale(.9); opacity: .2; } }
+
+    /* bars */
+    .bars { position: relative; width: 100%; margin-top: 3vh; text-align: left; }
+    .bar-row { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: minmax(180px, 22%) 1fr; gap: 2vw; align-items: center;
+      transition: top .9s cubic-bezier(.5,0,.2,1); }
+    .who { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .who .avatar { border: 3px solid rgba(255,255,255,.25); }
+    .who .nm { font-weight: 800; font-size: clamp(16px, 2.2vh, 28px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .who .no { color: #a5b4fc; font-size: clamp(12px, 1.5vh, 16px); font-weight: 700; }
+    .track { position: relative; height: 100%; background: rgba(255,255,255,.07); border-radius: 14px; overflow: visible; }
+    .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 14px; width: 0; min-width: 6px;
+      box-shadow: 0 0 30px rgba(255,255,255,.12) inset; }
+    .val { position: absolute; top: 50%; transform: translateY(-50%); margin-left: 14px; white-space: nowrap; font-weight: 900; font-size: clamp(18px, 3vh, 38px); font-variant-numeric: tabular-nums; }
+    .val small { font-size: .55em; color: #c7c9e6; font-weight: 700; margin-left: 6px; }
+    .bar-row.win .fill { animation: glow 1.2s ease-in-out infinite alternate; }
+    @keyframes glow { to { box-shadow: 0 0 40px rgba(250,204,21,.8), 0 0 30px rgba(255,255,255,.2) inset; } }
+    .crown { display: inline-block; margin-left: 8px; animation: pop .6s cubic-bezier(.2,1.6,.4,1); }
+    .chips { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; max-height: 3.4em; overflow: hidden; }
+    .chips span { font-size: 11px; background: rgba(255,255,255,.12); padding: 2px 8px; border-radius: 99px; animation: chipIn .4s both; }
+    @keyframes chipIn { from { opacity: 0; transform: translateY(8px) scale(.8); } }
+    .yn-fill { position: absolute; top: 0; bottom: 0; transition: width 2.6s cubic-bezier(.2,.8,.2,1); display: flex; align-items: center; padding: 0 14px; font-weight: 900; overflow: hidden; white-space: nowrap; }
+    .stamp { display: inline-block; padding: 4px 18px; border: 4px solid; border-radius: 12px; font-weight: 900; transform: rotate(-8deg); font-size: clamp(18px, 3vh, 34px); animation: stamp .5s cubic-bezier(.2,1.8,.4,1) both; }
+    @keyframes stamp { from { transform: rotate(-8deg) scale(3); opacity: 0; } }
+
+    /* winner */
+    .winners { display: flex; gap: 4vw; justify-content: center; flex-wrap: wrap; margin-top: 4vh; }
+    .wcard { animation: rise 1s cubic-bezier(.2,1.2,.3,1) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(80px) scale(.6); } }
+    .wcard .avatar { border: 6px solid #facc15; box-shadow: 0 0 80px rgba(250,204,21,.6); }
+    .wcard .nm { font-size: clamp(30px, 5vh, 64px); font-weight: 900; margin-top: 2vh; }
+    .wcard .meta { color: #fde68a; font-size: clamp(16px, 2.4vh, 28px); font-weight: 800; }
+    .ribbon { display: inline-block; background: linear-gradient(135deg, #facc15, #f97316); color: #1f1300; font-weight: 900; padding: 8px 26px; border-radius: 99px;
+      font-size: clamp(18px, 2.6vh, 30px); margin-top: 1.5vh; }
+
+    /* live */
+    .live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 3vh; text-align: left; }
+    .live-grid .it { background: rgba(255,255,255,.06); border-radius: 14px; padding: 12px 16px; }
+    .live-grid .progress { background: rgba(255,255,255,.1); }
+
+    /* controls */
+    .ctrl { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; padding: 8px; border-radius: 16px;
+      background: rgba(20,20,45,.75); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.1); transition: opacity .4s; z-index: 50; }
+    .ctrl.idle { opacity: 0; }
+    .ctrl button, .ctrl select { background: rgba(255,255,255,.08); color: #fff; border: 0; border-radius: 10px; padding: 9px 13px; font: inherit; font-weight: 700; cursor: pointer; width: auto; }
+    .ctrl select option { color: #000; }
+    .ctrl button:hover { background: rgba(255,255,255,.18); }
+    .ctrl .dots { display: flex; gap: 5px; padding: 0 8px; }
+    .ctrl .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25); }
+    .ctrl .dots i.on { background: #a5b4fc; width: 22px; border-radius: 6px; }
+    #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+    .err-box { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.4); padding: 20px 28px; border-radius: 16px; }
+    .err-box a { color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <div class="orb" style="width:400px;height:400px;background:#6366f1;left:-100px;top:20%"></div>
+  <div class="orb" style="width:350px;height:350px;background:#db2777;right:-80px;bottom:10%;animation-delay:-6s"></div>
+  <div class="stage" id="stage"><div class="scene"><div class="spinner" style="width:40px;height:40px"></div></div></div>
+  <canvas id="confetti"></canvas>
+  <div class="ctrl hidden" id="ctrl">
+    <button id="c-prev" title="이전 (←)">◀</button>
+    <div class="dots" id="c-dots"></div>
+    <button id="c-next" title="다음 (Space/→)">▶</button>
+    <select id="c-mode" title="공개 방식">
+      <option value="race">🏁 동시 레이스</option>
+      <option value="reverse">🎬 하위부터 순차 공개</option>
+    </select>
+    <button id="c-names" class="hidden" title="기명 투표자 표시">🪪 이름</button>
+    <button id="c-fs" title="전체화면 (F)">⛶</button>
+    <button id="c-restart" title="처음부터">↺</button>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/common.js"></script>
+  <script src="assets/js/present.js"></script>
+</body>
+</html>
