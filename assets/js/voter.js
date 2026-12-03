@@ -91,7 +91,7 @@
       const list = await api('listElections', { orgId });
       if (stale(g)) return;
       e = list.find((x) => x.electionId === electionId);
-      if (!e) throw new Error('선거를 찾을 수 없습니다.');
+      if (!e) throw new Error('선거를 찾을 수 없거나 아직 공개되지 않은 선거입니다. (관리자: 선거 개요에서 [지금 공개하기] 또는 [지금 시작])');
     } catch (err) { if (!stale(g)) $('#ebox').innerHTML = `<div class="notice err">⚠️ ${esc(err.message)}</div>`; return; }
     S.election = e;
 

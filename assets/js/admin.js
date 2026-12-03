@@ -13,7 +13,7 @@
     catch (e) { if (e.code === 'AUTH') { A.token = null; A.me = null; location.hash = '#/login'; } throw e; }
   };
   const pct = (x) => (Math.round((x || 0) * 1000) / 10) + '%';
-  const voterUrl = (e) => location.href.replace(/admin\.html.*$/, '') + `index.html#/e/${e.orgId}/${e.electionId}`;
+  const voterUrl = (e) => new URL(`index.html#/e/${e.orgId}/${e.electionId}`, location.href.split('#')[0].replace(/[^/]*$/, '')).href;
 
   window.addEventListener('hashchange', route);
   document.addEventListener('DOMContentLoaded', route);
@@ -202,7 +202,7 @@
       <div class="card"><h3>🔗 유권자 접속 링크</h3>
         <p class="muted small">유권자에게 아래 링크를 공유하거나, 메인 페이지에서 기관 → 선거를 선택하게 하세요.</p>
         <div class="row"><input readonly value="${esc(voterUrl(e))}" id="vurl" class="mono small" style="flex:1"><button class="btn" id="cpurl">복사</button></div>
-        ${e.visible ? '' : '<div class="notice warn mt">🙈 현재 <b>비공개</b> 상태라 유권자 화면에 보이지 않습니다. 설정에서 공개하거나 [지금 시작]을 누르세요.</div>'}
+        ${e.visible ? '' : '<div class="notice warn mt" style="align-items:center">🙈 <div class="grow">현재 <b>비공개</b> 상태라 유권자가 링크로 들어와도 선거가 보이지 않습니다.</div><button class="btn sm primary" id="pub-now">지금 공개하기</button></div>'}
         <h3 class="mt2">🔐 투표 방식</h3>
         ${e.ballotMode === 'named'
           ? `<div class="notice warn">🪪 <div><b>기명 투표</b> — 투표자 이름과 선택이 함께 기록됩니다.<br><span class="small">${e.namedVisibility === 'public' ? '결과 공개 시 유권자에게도 명단이 공개됩니다.' : '관리자만 명단을 볼 수 있습니다.'}</span></div></div>`
@@ -215,6 +215,13 @@
       </div></div>
       <div class="card mt flat"><div class="row between"><div><b>선거 삭제</b><p class="muted small" style="margin:0">후보·명부·투표지가 모두 영구 삭제됩니다.</p></div><button class="btn danger sm" id="del">삭제</button></div></div>`;
     $('#cpurl').onclick = () => navigator.clipboard.writeText($('#vurl').value).then(() => toast('복사되었습니다.', 'success'));
+    const pub = $('#pub-now');
+    if (pub) pub.onclick = async () => {
+      try {
+        await withBusy(pub, () => call('saveElection', { election: Object.assign({}, e, { visible: true }) }));
+        toast('유권자 화면에 공개되었습니다.', 'success'); route();
+      } catch (err) { }
+    };
     $('#del').onclick = async () => {
       const v = await modal({ title: '선거 삭제', html: `<p>되돌릴 수 없습니다. 확인을 위해 선거명 <b>${esc(e.title)}</b> 을(를) 입력하세요.</p><input id="ct">`,
         buttons: [{ label: '취소', value: null }, { label: '영구 삭제', cls: 'danger', value: (bg) => bg.querySelector('#ct').value }] });
@@ -230,7 +237,7 @@
     const isNew = !e;
     const locked = e && e.ballotCount > 0;
     e = e || { title: '', description: '', type: 'single', maxChoices: 1, allowAbstain: false, authType: 'birth', ballotMode: 'secret',
-      namedVisibility: 'admin', startAt: 0, endAt: 0, visible: false, resultsPublic: false, showTurnout: true };
+      namedVisibility: 'admin', startAt: 0, endAt: 0, visible: true, resultsPublic: false, showTurnout: true };
     const box = container || app;
     const st = Object.assign({}, e);
     const optCard = (name, val, title, desc, dis) => `<div class="opt-card ${st[name] === val ? 'on' : ''} ${dis ? 'dis' : ''}" data-n="${name}" data-v="${val}" ${dis ? 'style="opacity:.55;cursor:not-allowed"' : ''}><div class="t">${title}</div><div class="d">${desc}</div></div>`;
