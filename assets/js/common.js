@@ -20,6 +20,7 @@
         body: JSON.stringify(payload)
       });
     } catch (e) {
+      showDiagnose(url);
       throw new Error('서버에 연결할 수 없습니다. 네트워크를 확인해 주세요.');
     }
     let json;
@@ -30,6 +31,26 @@
       throw err;
     }
     return json.data;
+  }
+
+  /** 연결 실패 시 원인 진단 안내 (CORS 실패는 브라우저가 원인을 숨기므로 직접 열어보게 함) */
+  let diagShown = false;
+  function showDiagnose(url) {
+    if (diagShown || !navigator.onLine) return;
+    diagShown = true;
+    modal({
+      title: '⚠️ 서버 연결 진단', wide: true,
+      html: `<p>투표 서버(Google Apps Script)의 응답을 읽지 못했습니다. 아래 버튼으로 서버 주소를 <b>직접 열어</b> 화면을 확인하세요.</p>
+        <p><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">🔗 서버 주소 새 탭에서 열기</a></p>
+        <div class="table-wrap" style="max-height:none"><table>
+          <tr><th>새 탭에 보이는 화면</th><th>원인 · 해결</th></tr>
+          <tr><td><code>{"ok":true,"data":{"service":"VoteHub"…</code></td><td>서버 정상. 이 페이지를 <b>새로고침(Ctrl+Shift+R)</b> 해 보세요.</td></tr>
+          <tr><td>Google 로그인 / 계정 선택 화면</td><td>배포 → 배포 관리 → ✏️ → <b>액세스 권한: 모든 사용자</b>, <b>실행 사용자: 나</b> → 새 버전으로 배포</td></tr>
+          <tr><td>"승인 필요" / Authorization is required</td><td>Apps Script 편집기에서 <b>setup 함수를 실행</b>하고 권한을 승인</td></tr>
+          <tr><td>"Script function not found: doGet"</td><td>Code.gs 저장 후 <b>새 버전</b>으로 다시 배포</td></tr>
+          <tr><td>"파일을 열 수 없습니다" / 404</td><td>URL이 잘못됨. 배포 관리에서 <b>…/exec</b> 로 끝나는 웹 앱 URL 재확인</td></tr>
+        </table></div>`
+    });
   }
 
   function showSetup() {
