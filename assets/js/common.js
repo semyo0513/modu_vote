@@ -153,10 +153,15 @@
     : `<span class="badge purple" title="누가 누구에게 투표했는지 기록하지 않습니다">🔒 비밀투표</span>`;
 
   function avatar(c, size = 56) {
-    if (c.photo) return `<img class="avatar" style="width:${size}px;height:${size}px" src="${esc(c.photo)}" alt="">`;
     const colors = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6', '#ef4444', '#84cc16'];
-    const ch = String(c.name || '?').trim().charAt(0);
+    const ch = String(c.name || '?').trim().charAt(0) || '?';
     const col = colors[(String(c.number || c.name).charCodeAt(0) || 0) % colors.length];
+    if (c.photo) {
+      // 사진 주소가 깨졌을 때 이니셜 원형으로 대체
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${col}"/><text x="50" y="50" dy=".36em" text-anchor="middle" font-size="44" font-weight="800" fill="white" font-family="sans-serif">${esc(ch)}</text></svg>`;
+      const fb = 'data:image/svg+xml,' + encodeURIComponent(svg);
+      return `<img class="avatar" style="width:${size}px;height:${size}px" src="${esc(c.photo)}" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${fb}'">`;
+    }
     return `<div class="avatar ph" style="width:${size}px;height:${size}px;background:${col};font-size:${size * 0.42}px">${esc(ch)}</div>`;
   }
 
@@ -194,8 +199,9 @@
     }).join(',')).join('\r\n');
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }); // BOM: 엑셀 한글 깨짐 방지
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = filename; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    a.href = URL.createObjectURL(blob); a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
   /** 이미지 → 정사각 리사이즈 JPEG dataURL (시트 셀 용량 제한 대응) */

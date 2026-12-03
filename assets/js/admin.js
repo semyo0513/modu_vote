@@ -345,7 +345,7 @@
       box.innerHTML = `
         ${locked ? `<div class="notice warn mb">🔒 투표가 진행되어 ${label} 추가/삭제는 불가합니다. (오탈자 수정만 가능)</div>` : ''}
         <div class="row between mb"><p class="muted" style="margin:0">${e.type === 'approval' ? '찬반을 물을 안건(또는 신임 대상 후보)을 등록하세요.' : '기호 순서대로 후보를 등록하세요. 사진을 클릭하면 업로드할 수 있습니다.'}</p>
-          <div class="row">${locked ? '' : `<button class="btn" id="add">＋ ${label} 추가</button>`}<button class="btn primary" id="save">💾 저장</button></div></div>
+          <div class="row">${locked ? '' : `<button class="btn" id="c-tpl">⬇ CSV 양식</button><label class="btn" style="margin:0">⬆ CSV 일괄 등록<input type="file" accept=".csv,text/csv" id="c-file" hidden></label><button class="btn" id="add">＋ ${label} 추가</button>`}<button class="btn primary" id="save">💾 저장</button></div></div>
         <div id="clist">${list.length ? '' : `<div class="card"><div class="empty"><div class="ico">👤</div>${label}를 추가하세요.</div></div>`}</div>`;
       $('#clist').innerHTML += list.map((c, i) => `
         <div class="cand-edit" data-i="${i}">
@@ -385,16 +385,79 @@
           render();
         }));
       });
-      $('#save').onclick = async () => {
-        sync();
-        if (list.some((c) => !c.name.trim())) return toast(`${label}명을 모두 입력하세요.`, 'error');
-        if (e.type !== 'approval' && list.length < 1) return toast('후보를 1명 이상 등록하세요.', 'error');
-        try {
-          A.election = await withBusy($('#save'), () => call('saveElection', { election: e, candidates: list }));
-          list = A.election.candidates.map((c) => Object.assign({}, c));
-          toast('저장되었습니다.', 'success'); render();
-        } catch (err) { }
+      $('#save').onclick = () => saveList();
+      const tpl = $('#c-tpl');
+      if (tpl) tpl.onclick = () => downloadCSV(`${label}_일괄등록_양식.csv`, e.type === 'approval'
+        ? [['번호', '안건명', '부제', '설명', '사진URL'],
+          ['1', '학생회 예산안 승인의 건', '2027학년도 예산', '총 예산 1,200만원\n- 행사비 600만원\n- 동아리 지원 400만원', ''],
+          ['2', '회칙 개정의 건', '제5조 임원 임기', '임원 임기를 1년에서 2년으로 변경', '']]
+        : [['기호', '이름', '소속/슬로건', '공약', '사진URL'],
+          ['1', '김민준', '함께 만드는 학교', '1. 급식 메뉴 투표제 도입\n2. 동아리 지원 확대', ''],
+          ['2', '박서연', '소통하는 학생회', '1. 건의함 온라인화\n2. 매월 학생 간담회', 'https://example.com/photo.jpg']]);
+      const cf = $('#c-file');
+      if (cf) cf.onchange = async (ev) => {
+        const file = ev.target.files[0]; ev.target.value = '';
+        if (file) importCSV(await readTextAuto(file), file.name);
       };
+    };
+
+    const saveList = async () => {
+      sync();
+      if (list.some((c) => !String(c.name || '').trim())) return toast(`${label}명을 모두 입력하세요.`, 'error');
+      if (e.type !== 'approval' && list.length < 1) return toast('후보를 1명 이상 등록하세요.', 'error');
+      try {
+        A.election = await withBusy($('#save'), () => call('saveElection', { election: e, candidates: list }));
+        list = A.election.candidates.map((c) => Object.assign({}, c));
+        toast('저장되었습니다.', 'success'); render();
+      } catch (err) { }
+    };
+
+    // 구글 드라이브 공유 링크 → 이미지로 바로 표시되는 주소로 변환
+    const photoUrl = (u) => {
+      u = String(u || '').trim();
+      if (!u) return '';
+      const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
+      if (m) return `https://lh3.googleusercontent.com/d/${m[1]}`;
+      return /^https?:\/\//i.test(u) ? u : '';
+    };
+
+    const importCSV = async (text, fname) => {
+      const rows = parseCSV(text);
+      if (!rows.length) return toast('비어 있는 파일입니다.', 'error');
+      const head = rows[0].map((h) => String(h).trim());
+      const hasHeader = head.some((h) => /이름|후보|안건|기호|번호|공약|name/i.test(h));
+      const find = (re, d) => { if (!hasHeader) return d; const i = head.findIndex((x) => re.test(x)); return i >= 0 ? i : d; };
+      const idx = { no: find(/기호|번호|no/i, 0), name: find(/이름|후보명|안건명|성명|name/i, 1), sub: find(/소속|슬로건|부제|정당/, 2),
+        desc: find(/공약|설명|내용|소개/, 3), photo: find(/사진|이미지|photo|image/i, 4) };
+      const items = (hasHeader ? rows.slice(1) : rows).map((r, i) => {
+        const raw = (r[idx.photo] || '').trim();
+        const c = { number: (r[idx.no] || '').trim() || String(i + 1), name: (r[idx.name] || '').trim(), subtitle: (r[idx.sub] || '').trim(),
+          description: (r[idx.desc] || '').trim().replace(/\\n/g, '\n'), photo: photoUrl(raw) };
+        c.err = !c.name ? `${label}명 누락` : '';
+        c.warn = raw && !c.photo ? '사진 주소 무시(http/https 아님)' : '';
+        return c;
+      });
+      const bad = items.filter((c) => c.err).length;
+      const mode = await modal({
+        title: `${label} CSV 미리보기 · ${fname}`, wide: true,
+        html: `<div class="row mb"><span class="badge blue">총 ${items.length}건</span>${bad ? `<span class="badge red">오류 ${bad}건 (제외됨)</span>` : '<span class="badge green">형식 오류 없음</span>'}</div>
+          <div class="table-wrap" style="max-height:340px"><table><tr><th>사진</th><th>${e.type === 'approval' ? '번호' : '기호'}</th><th>${label}명</th><th>${e.type === 'approval' ? '부제' : '소속/슬로건'}</th><th>${e.type === 'approval' ? '설명' : '공약'}</th><th>검사</th></tr>
+          ${items.map((c) => `<tr class="${c.err ? 'err' : ''}"><td>${avatar(c, 36)}</td><td>${esc(c.number)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.subtitle)}</td>
+            <td style="white-space:pre-wrap;max-width:300px;min-width:180px">${esc(c.description.length > 80 ? c.description.slice(0, 80) + '…' : c.description)}</td>
+            <td>${c.err ? `<span class="badge red">${esc(c.err)}</span>` : c.warn ? `<span class="badge amber">${esc(c.warn)}</span>` : '✓'}</td></tr>`).join('')}</table></div>
+          <h4 class="mt">등록 방식</h4>
+          <label class="check"><input type="radio" name="cm" value="replace" ${list.length ? '' : 'checked'}><div><b>전체 교체</b><small>현재 목록을 지우고 CSV 내용으로 바꿉니다.</small></div></label>
+          <label class="check"><input type="radio" name="cm" value="append" ${list.length ? 'checked' : ''}><div><b>뒤에 추가</b><small>현재 목록(${list.length}건) 뒤에 이어서 추가합니다.</small></div></label>
+          <p class="hint">사진은 CSV에 이미지 주소(URL)를 넣거나, 등록 후 각 ${label}의 사진을 클릭해 업로드할 수 있습니다. 구글 드라이브 공유 링크는 '링크가 있는 모든 사용자'로 공유해야 보입니다.</p>`,
+        buttons: [{ label: '취소', value: null }, { label: `${items.length - bad}건 등록하고 저장`, cls: 'primary', value: (bg) => bg.querySelector('input[name=cm]:checked').value }]
+      });
+      if (!mode) return;
+      const valid = items.filter((c) => !c.err).map(({ err, warn, ...c }) => c);
+      if (!valid.length) return toast(`등록할 ${label}가 없습니다.`, 'error');
+      sync();
+      list = mode === 'replace' ? valid : list.concat(valid);
+      render();
+      await saveList();
     };
     render();
   }
